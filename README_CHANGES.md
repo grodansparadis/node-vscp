@@ -16,6 +16,11 @@ tagged, rename **Unreleased** to the version and date, and start a new
 - Fixed the vulnerable cross-spawn dependency.
 - Pinned ini to the latest compatible v6 release.
 - Excluded archived package tarballs from the npm release.
+- Fixed: node-vscp-class is now a runtime dependency (^1.0.24). It was only a
+  devDependency, so `require('node-vscp')` failed with "Cannot find module
+  'node-vscp-class'" in projects that did not install it themselves.
+- node-vscp-type devDependency updated to ^1.0.23.
+- Excluded local .codacy config from the npm package and git.
 
 ## v1.3.0 - 2026-08-26
 
