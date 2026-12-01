@@ -4,7 +4,6 @@
 ![Node.js CI](https://github.com/grodansparadis/node-vscp/workflows/Node.js%20CI/badge.svg)
 
 <img src="./logo.png" width="100">
-<sub>VSCP logo by &#197;ke Hedman, Grodans Paradis AB; [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); [source](https://github.com/grodansparadis/vscp-logo).</sub>
 
 Utility and constant package for VSCP programming with node.js
 
