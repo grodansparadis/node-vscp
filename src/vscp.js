@@ -756,6 +756,13 @@ class Event {
     return ev;
   }
 
+  // Names used in the VSCP JSON event schema
+  get class() { return this.vscpclass; }
+  set class(value) { this.vscpclass = value; }
+
+  get type() { return this.vscptype; }
+  set type(value) { this.vscptype = value; }
+
   // Deprecated member names kept for backward compatibility
 
   get vscpHead() { return this.head; }

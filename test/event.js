@@ -949,6 +949,17 @@ describe('VSCP Event', function() {
             assert.deepEqual(ev.data, [3]);
         });
 
+        it("should give class and type under the JSON schema names", function() {
+            var ev = new vscp.Event({class: 10, type: 6});
+            assert.equal(ev.class, 10);
+            assert.equal(ev.type, 6);
+            ev.class = 20;
+            ev.type = 3;
+            assert.equal(ev.vscpclass, 20);
+            assert.equal(ev.vscptype, 3);
+            assert.equal(ev.vscpClass, 20);
+        });
+
         it("should write timestamp_ns of a CAN event only once prefixed", function() {
             var ev = vscp.convertCanMsgToEvent({id: 0x0C0A0601, timestamp: 1234, data: [1, 2]});
             var hex = "0x" + (1234n * 1000n).toString(16);

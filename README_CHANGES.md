@@ -9,7 +9,12 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 - No changes since the last release.
 
-## v1.3.2 - 2026-12-01
+## v1.3.3 - 2026-12-01
+
+- `Event` has `class` and `type` accessors (the JSON schema names) next to
+  `vscpclass`/`vscptype` and the deprecated `vscpClass`/`vscpType`.
+
+## v1.3.2 - 2026-12-01 (tagged, not published to npm; included in 1.3.3)
 
 - `toJSONObj()` writes the VSCP JSON event schema: `class`/`type` instead of
   `vscpclass`/`vscptype` (which neither the old nor the new schema has).

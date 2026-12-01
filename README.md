@@ -278,7 +278,8 @@ side. The following names are equivalent
 
 The event internally uses the current names (`head`, `class`, `type`, `obid`,
 `timestamp_ns`, `guid`, `data`). Deprecated aliases are still accepted and
-available through backward-compatible getters/setters. If both forms are given
+available through backward-compatible getters/setters. The JSON schema names
+`class` and `type` can also be used on an event (`ev.class`, `ev.type`). If both forms are given
 in the options object, the current JSON name takes precedence.
 
 ```javascript
