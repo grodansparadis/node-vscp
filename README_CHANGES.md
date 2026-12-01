@@ -9,6 +9,18 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 - No changes since the last release.
 
+## v1.3.2 - 2026-12-01
+
+- `toJSONObj()` writes the VSCP JSON event schema: `class`/`type` instead of
+  `vscpclass`/`vscptype` (which neither the old nor the new schema has).
+- New `Event.toJSON()`, so `JSON.stringify(event)` works and gives the same
+  schema (it threw "Do not know how to serialize a BigInt").
+- A `timestamp_ns` written as a JSON number is read without losing precision.
+- `setFromString()` also accepts an event in JSON form (old or new schema).
+- `getAsString()`/`toJSONObj()` handle a `timestamp_ns` held as a hex string,
+  as `convertCanMsgToEvent()` returns it (they wrote `0x0x...`).
+- Replaced the external README logo with a locally included, attributed VSCP logo.
+
 ## v1.3.1 - 2026-12-01
 
 - Updated vulnerable development dependencies for js-yaml, glob,

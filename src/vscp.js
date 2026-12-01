@@ -248,7 +248,7 @@ class Event {
 
       if ("string" === typeof options) {
         if ('{' === options.trim()[0]) {
-          options = JSON.parse(options);
+          options = parseEventJSON(options);
         } else {
           this.setFromString(options);
           return;
@@ -594,7 +594,7 @@ class Event {
     str += this.vscptype.toString() + ',';
     str += this.obid.toString() + ',';
     str += ','; // Ignore the deprecated datetime
-    str += '0x' + this.timestamp_ns.toString(16) + ',';
+    str += '0x' + toTimestampNs(this.timestamp_ns).toString(16) + ',';
     str += this.guid;
 
     if ( Array.isArray(this.data)) {
@@ -643,6 +643,12 @@ class Event {
     if ('string' !== typeof str) {
       console.error('VSCP event is not in string form.');
       throw('VSCP event is not in string form.');
+    }
+
+    // An event in JSON form (old or new schema)
+    if ('{' === str.trim()[0]) {
+      Object.assign(this, new Event(str));
+      return;
     }
 
     var ea = str.split(',');
@@ -724,17 +730,31 @@ class Event {
     * @return {string} Event as JSON string
    */
   toJSONObj() {
-        var ev = {};
-        ev.head = this.head & 0xffff;
-        ev.vscpclass = this.vscpclass & 0xffff;
-        ev.vscptype = this.vscptype & 0xffff;
-        ev.guid = this.guid;
-        ev.obid = this.obid;
-        ev.timestamp_ns = '0x' + this.timestamp_ns.toString(16);
-        ev.data = this.data;
+    return JSON.stringify(this.toJSON());
+  }
 
-        return JSON.stringify(ev);
-      }
+  /**
+    * Return the event as a plain object in the VSCP JSON event schema
+    * (head, obid, timestamp_ns, class, type, guid, data). timestamp_ns is
+    * written as a hex string so that no precision is lost. Called by
+    * JSON.stringify(), which can not serialize the BigInt member itself.
+    * @return {object} Event in the VSCP JSON event schema
+   */
+  toJSON() {
+    var ev = {};
+    ev.head = this.head & 0xffff;
+    ev.obid = this.obid;
+    ev.timestamp_ns = '0x' + toTimestampNs(this.timestamp_ns).toString(16);
+    ev.class = this.vscpclass & 0xffff;
+    ev.type = this.vscptype & 0xffff;
+    ev.guid = this.guid;
+    ev.data = this.data;
+    if (('string' === typeof this.note) && this.note.length) {
+      ev.note = this.note;
+    }
+
+    return ev;
+  }
 
   // Deprecated member names kept for backward compatibility
 
@@ -944,6 +964,40 @@ var legacyTimeToUnixTimeNs = function(datetime, timestamp) {
   }
 
   return isoToUnixTimeNs(datetime) + BigInt(Math.trunc(relative)) * BigInt(1000);
+};
+
+/**
+ * Convert a timestamp_ns value given as BigInt, number or string (decimal or
+ * 0x prefixed hex) to a BigInt. Missing or empty values give 0n.
+ *
+ * @param {(bigint|number|string)} value - Timestamp in nanoseconds
+ * @return {bigint} Timestamp in nanoseconds
+ */
+var toTimestampNs = function(value) {
+  if ('bigint' === typeof value) {
+    return value;
+  }
+  if (('number' === typeof value) && Number.isFinite(value)) {
+    return BigInt(Math.trunc(value));
+  }
+  if (('string' === typeof value) && value.trim().length) {
+    return BigInt(value.trim());
+  }
+  return 0n;
+};
+
+/**
+ * Parse a VSCP event in JSON form. A timestamp_ns written as a JSON number
+ * (instead of the string the specification asks for) is read as a string so
+ * that values above 2^53 keep their precision.
+ *
+ * @param {string} str - Event in JSON form
+ * @return {object} Parsed event object
+ */
+var parseEventJSON = function(str) {
+  return JSON.parse(str.replace(
+      /("(?:timestamp_ns|timeStamp_ns|vscpTimeStamp_ns)"\s*:\s*)(\d+)/g,
+      '$1"$2"'));
 };
 
 /**

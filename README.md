@@ -3,7 +3,8 @@
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Node.js CI](https://github.com/grodansparadis/node-vscp/workflows/Node.js%20CI/badge.svg)
 
-<img src="https://vscp.org/images/logo.png" width="100">
+<img src="./logo.png" width="100">
+<sub>VSCP logo by &#197;ke Hedman, Grodans Paradis AB; [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); [source](https://github.com/grodansparadis/vscp-logo).</sub>
 
 Utility and constant package for VSCP programming with node.js
 
@@ -266,8 +267,8 @@ side. The following names are equivalent
 | JSON | Older form |
 | --- | --- |
 | head | vscpHead |
-| class | vscpclass |
-| type | vscpptype |
+| class | vscpClass |
+| type | vscpType |
 | obid | vscpObId |
 | guid | vscpGuid |
 | data | vscpData |
@@ -679,23 +680,33 @@ console.log(e);
 
 #### toJSONObj
 
-Get event as a JSON string. Only the current nomenclature is present in the
-output (`head`, `class`, `type`, `guid`, `obid`, `timestamp_ns`, `data`).
+Get event as a JSON string in the VSCP JSON event schema. Only the current
+nomenclature is present in the output (`head`, `obid`, `timestamp_ns`,
+`class`, `type`, `guid`, `data`, and `note` when set).
 
-```javascript
+```json
 {
-  head: 80,
-  vscpclass: 10,
-  vscpptype: 6,
-  guid: '00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:2a',
-  obid: 0,
-    timestamp_ns: '0x18676f0806fd0000',
-    data: [ 11, 22, 33, 44, 55 ]
+  "head": 80,
+  "obid": 0,
+  "timestamp_ns": "0x18676f0806fd0000",
+  "class": 10,
+  "type": 6,
+  "guid": "00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:2a",
+  "data": [11, 22, 33, 44, 55]
 }
 ```
 
 `timestamp_ns` is written as a hexadecimal string (`0x...`) to avoid losing
-precision for 64-bit values.
+precision for 64-bit values. When reading, `timestamp_ns` can be a BigInt or a
+decimal or hex string; a JSON number is also accepted. Events in the old schema
+(`vscpHead`, `vscpClass`, `vscpDateTime`, `vscpTimeStamp`, ...) are read too,
+and `datetime` plus the microsecond `timestamp` are converted to `timestamp_ns`.
+
+#### toJSON
+
+Return the event as a plain object in the same schema as `toJSONObj()`. It is
+called by `JSON.stringify()`, so `JSON.stringify(event)` (or any object holding
+an event, such as a Node-RED message) gives the VSCP JSON event schema.
 
 **Example**
 ```javascript

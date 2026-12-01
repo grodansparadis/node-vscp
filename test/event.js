@@ -423,11 +423,11 @@ describe('VSCP Event', function() {
         });
 
         it("should return class set to 10", function() {    
-            assert.equal(obj.vscpclass, 10);
+            assert.equal(obj.class, 10);
         });
 
         it("should return type set to 6", function() {    
-            assert.equal(obj.vscptype, 6);
+            assert.equal(obj.type, 6);
         });
 
         it("should initialize an event from a JSON object string", function() {
@@ -842,8 +842,10 @@ describe('VSCP Event', function() {
 
             assert.equal(obj.head, 3);
             assert.equal(obj.obid, 1234);
-            assert.equal(obj.vscpclass, 10);
-            assert.equal(obj.vscptype, 6);
+            assert.equal(obj.class, 10);
+            assert.equal(obj.type, 6);
+            assert.equal(typeof obj.vscpclass, 'undefined');
+            assert.equal(typeof obj.vscptype, 'undefined');
             assert.equal(obj.guid, "FF:FF:FF:FF:FF:FF:FF:FE:B8:27:EB:40:59:96:00:01");
             assert.equal(obj.timestamp_ns, "0x" + ev.timestamp_ns.toString(16));
             assert.equal(typeof obj.timestamp, 'undefined');
@@ -888,6 +890,71 @@ describe('VSCP Event', function() {
             assert.equal(typeof obj.vscpTimeStamp_ns, 'undefined');
             var ev2 = new vscp.Event(obj);
             assert.equal(ev2.timestamp_ns, expectedTsNs);
+        });
+
+    });
+
+    describe('JSON schema and timestamp_ns', function() {
+
+        var guid = "FF:FF:FF:FF:FF:FF:FF:FE:B8:27:EB:40:59:96:00:01";
+        var tsNs = 1796119201500000123n;   // 2026-12-01T10:00:01.500000123Z
+
+        it("should serialize an event with JSON.stringify() in the new schema", function() {
+            var ev = new vscp.Event({head: 3, class: 10, type: 6, obid: 7,
+                guid: guid, timestamp_ns: tsNs, data: [1, 2]});
+            var obj = JSON.parse(JSON.stringify(ev));
+            assert.deepEqual(obj, {head: 3, obid: 7, timestamp_ns: "0x" + tsNs.toString(16),
+                class: 10, type: 6, guid: guid, data: [1, 2]});
+            assert.equal(JSON.stringify({payload: ev}), '{"payload":' + ev.toJSONObj() + '}');
+        });
+
+        it("should read the old schema with datetime and timestamp", function() {
+            var ev = new vscp.Event(JSON.stringify({vscpHead: 3, vscpClass: 10, vscpType: 6,
+                vscpObId: 7, vscpDateTime: "2026-12-01T10:00:00Z", vscpTimeStamp: 1500000,
+                vscpGuid: guid, vscpData: [1, 2], vscpNote: ""}));
+            assert.equal(ev.vscpclass, 10);
+            assert.equal(ev.vscptype, 6);
+            assert.equal(ev.obid, 7);
+            assert.equal(ev.timestamp_ns, 1796119201500000000n);
+            assert.deepEqual(ev.data, [1, 2]);
+        });
+
+        it("should read timestamp_ns as hex string, decimal string, BigInt and number", function() {
+            assert.equal(new vscp.Event({class: 1, timestamp_ns: "0x" + tsNs.toString(16)}).timestamp_ns, tsNs);
+            assert.equal(new vscp.Event({class: 1, timestamp_ns: tsNs.toString()}).timestamp_ns, tsNs);
+            assert.equal(new vscp.Event({class: 1, timestamp_ns: tsNs}).timestamp_ns, tsNs);
+            assert.equal(new vscp.Event({class: 1, timestamp_ns: 1000}).timestamp_ns, 1000n);
+            assert.equal(new vscp.Event({class: 1, timestamp_ns: "0xFFFFFFFFFFFFFFFF"}).timestamp_ns,
+                0xFFFFFFFFFFFFFFFFn);
+        });
+
+        it("should prefer timestamp_ns over datetime and timestamp", function() {
+            var ev = new vscp.Event({class: 1, datetime: "2020-01-01T00:00:00Z",
+                timestamp: 5, timestamp_ns: tsNs.toString()});
+            assert.equal(ev.timestamp_ns, tsNs);
+        });
+
+        it("should keep the precision of a numeric timestamp_ns in a JSON string", function() {
+            var ev = new vscp.Event('{"class":10,"type":6,"timestamp_ns":' + tsNs.toString() + ',"data":[]}');
+            assert.equal(ev.timestamp_ns, tsNs);
+        });
+
+        it("should set an event from JSON with setFromString()", function() {
+            var ev = new vscp.Event();
+            ev.setFromString(JSON.stringify({class: 10, type: 6, guid: guid,
+                timestamp_ns: "0x" + tsNs.toString(16), data: [3]}));
+            assert.equal(ev.vscpclass, 10);
+            assert.equal(ev.vscptype, 6);
+            assert.equal(ev.timestamp_ns, tsNs);
+            assert.deepEqual(ev.data, [3]);
+        });
+
+        it("should write timestamp_ns of a CAN event only once prefixed", function() {
+            var ev = vscp.convertCanMsgToEvent({id: 0x0C0A0601, timestamp: 1234, data: [1, 2]});
+            var hex = "0x" + (1234n * 1000n).toString(16);
+            assert.equal(ev.getAsString().split(",")[5], hex);
+            assert.equal(JSON.parse(ev.toJSONObj()).timestamp_ns, hex);
+            assert.equal(JSON.parse(JSON.stringify(ev)).timestamp_ns, hex);
         });
 
     });
