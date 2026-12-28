@@ -5,6 +5,8 @@
 
 <img src="./logo.png" width="100">
 
+**Documentation:** <https://docs.vscp.org/>
+
 Utility and constant package for VSCP programming with node.js
 
 If you are new to VSCP you can find more info [here](https://www.vscp.org).
