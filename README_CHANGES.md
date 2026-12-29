@@ -7,6 +7,8 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+## v1.3.4 - 2026-12-29
+
 - Docs: link to the documentation at the top of the README
 - package-lock.json: node-vscp-class 1.0.25 and node-vscp-type 1.0.24 (CLASS1.ENERGY_STATUS definitions)
 
