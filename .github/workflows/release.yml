@@ -1,0 +1,158 @@
+# A release, made when a version tag is pushed:
+#
+#   1. check: the tag is a release version, v<major>.<minor>.<patch> (an
+#      optional suffix like "-alpha" makes a pre-release), it matches the
+#      version in package.json, and README_CHANGES.md has a section
+#      "## <tag> - <date>" for it
+#   2. tests: nodejs.yml (called here, so they run the same way as on every
+#      push)
+#   3. release: the npm package is packed and checked (no tarballs, editor or
+#      CI folders in it), and the GitHub release is made with that section of
+#      README_CHANGES.md as its notes and the package attached
+#
+# The package is published to npm by hand (npm publish) from the tagged
+# commit; this workflow has no npm token.
+#
+# To release: rename the "Unreleased" section of README_CHANGES.md to
+# "## v<version> - <date>", set the version (npm version <version>
+# --no-git-tag-version), commit, and push the commit and then the tag on it:
+#
+#   git tag -a v<version> -m v<version> && git push origin master v<version>
+#
+# Run by hand (Actions -> Release -> Run workflow) it is a dry run: it checks
+# and packs the branch as for the version in package.json, keeps the result as
+# the artifact "release-dry-run", and publishes nothing.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag, version and changes
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v$version"
+            echo "::notice::Dry run for $tag (the version in package.json)"
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::The tag $tag is not a release version (v<major>.<minor>.<patch>, with an optional -suffix)"
+            exit 1
+          fi
+          if [ "$tag" != "v$version" ]; then
+            echo "::error file=package.json::The tag $tag does not match the version $version in package.json"
+            exit 1
+          fi
+          if ! grep -qE "^## ${tag//./\\.}( |$)" README_CHANGES.md; then
+            msg="README_CHANGES.md has no section \"## $tag - <date>\""
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              echo "::error file=README_CHANGES.md::$msg"
+              exit 1
+            fi
+            echo "::warning file=README_CHANGES.md::$msg (the dry run goes on)"
+          fi
+          {
+            echo "tag=$tag"
+            if [ "$tag" != "${tag%%-*}" ]; then echo "prerelease=true"; else echo "prerelease=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: check
+    uses: ./.github/workflows/nodejs.yml
+
+  release:
+    needs: [check, tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Create the release and upload the package
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      PRERELEASE: ${{ needs.check.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - name: Pack and check the package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          npm pack --pack-destination dist --json > pack.json
+          node -e '
+            // npm 10 writes an array, npm 11 an object keyed by package name
+            const pack = require("./pack.json");
+            const files = (Array.isArray(pack) ? pack[0] : Object.values(pack)[0]).files.map((f) => f.path);
+            console.log(files.join("\n"));
+            const bad = files.filter((f) => /\.tgz$|^\.(github|vscode|codacy|node-red)\//.test(f));
+            for (const need of ["package.json", "src/vscp.js", "README.md", "LICENSE"]) {
+              if (!files.includes(need)) { bad.push("missing: " + need); }
+            }
+            if (bad.length) { console.error("::error::Package content: " + bad.join(", ")); process.exit(1); }
+          '
+          (cd dist && sha256sum *.tgz > SHA256SUMS)
+          ls -l dist
+
+      - name: Release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The section of README_CHANGES.md for the tag, without its heading
+          awk -v tag="$TAG" '
+            /^## / { if (found) exit; split($0, h, " "); if (h[2] == tag) { found = 1; next } }
+            found { print }
+          ' README_CHANGES.md | sed -e '/./,$!d' > notes.md
+          [ -s notes.md ] || echo "No changes are listed for $TAG in README_CHANGES.md." > notes.md
+          {
+            echo
+            echo "npm: https://www.npmjs.com/package/node-vscp/v/${TAG#v}"
+          } >> notes.md
+          cat notes.md
+
+      - name: Keep the dry run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-dry-run
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
+
+      - name: Publish the GitHub release
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" --clobber dist/*
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md "${flags[@]}" dist/*
+          fi
