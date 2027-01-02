@@ -970,4 +970,64 @@ describe('VSCP Event', function() {
 
     });
 
+
+    // VSCP daemon 12 sends events without the date/time field
+    // (node-red-contrib-vscp-tcp issue #3): the GUID must not be read from
+    // the first data byte
+    describe('#setFromString() without date/time (VSCP 12)', function() {
+
+        var ev = new vscp.Event({});
+        var before = Date.now();
+        ev.setFromString('0,20,4,2,525687952,FF:FF:FF:FF:FF:FF:FF:FE:F4:6D:04:70:00:02:00:06,0,6,1');
+
+        it("should read class, type and obid", function() {
+            assert.equal(ev.vscpclass, 20);
+            assert.equal(ev.vscptype, 4);
+            assert.equal(ev.obid, 2);
+        });
+
+        it("should read the GUID from field 5", function() {
+            assert.equal(ev.guid, 'FF:FF:FF:FF:FF:FF:FF:FE:F4:6D:04:70:00:02:00:06');
+        });
+
+        it("should read the data after the GUID", function() {
+            assert.deepEqual(ev.data, [0, 6, 1]);
+        });
+
+        it("should read the relative timestamp", function() {
+            assert.equal(ev.timestamp, 525687952);
+        });
+
+        it("should use the time it was read as date/time", function() {
+            assert.ok(ev.datetime.getTime() >= before - 1000);
+            assert.ok(ev.datetime.getTime() <= Date.now() + 1000);
+        });
+
+        it("should read an event without data", function() {
+            var e = new vscp.Event({});
+            e.setFromString('0,0,11,7,525687946,FF:FF:FF:FF:FF:FF:FF:FE:F4:6D:04:70:00:07:00:00');
+            assert.equal(e.guid, 'FF:FF:FF:FF:FF:FF:FF:FE:F4:6D:04:70:00:07:00:00');
+            assert.deepEqual(e.data, []);
+        });
+    });
+
+    describe('#setFromString() formats with date/time field are unchanged', function() {
+
+        it("should read an empty date/time and timestamp_ns", function() {
+            var e = new vscp.Event({});
+            e.setFromString('0,20,4,2,,1700000000000000000,FF:FF:FF:FF:FF:FF:FF:FE:F4:6D:04:70:00:02:00:06,7');
+            assert.equal(e.timestamp_ns, 1700000000000000000n);
+            assert.equal(e.guid, 'FF:FF:FF:FF:FF:FF:FF:FE:F4:6D:04:70:00:02:00:06');
+            assert.deepEqual(e.data, [7]);
+        });
+
+        it("should read a date/time and a relative timestamp", function() {
+            var e = new vscp.Event({});
+            e.setFromString('0,20,4,2,2020-08-24T05:14:59Z,525687952,FF:FF:FF:FF:FF:FF:FF:FE:F4:6D:04:70:00:02:00:06,7');
+            assert.equal(e.timestamp, 525687952);
+            assert.equal(e.guid, 'FF:FF:FF:FF:FF:FF:FF:FE:F4:6D:04:70:00:02:00:06');
+            assert.deepEqual(e.data, [7]);
+        });
+    });
+
 });

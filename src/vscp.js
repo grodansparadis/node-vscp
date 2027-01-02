@@ -653,6 +653,17 @@ class Event {
 
     var ea = str.split(',');
 
+    // VSCP daemons before 14 (12.x, for instance) send events without the
+    // date/time field: head,class,type,obid,timestamp,GUID,data... Then
+    // field 5 is a GUID (16 bytes separated by ':') and field 4, the
+    // relative timestamp, has no ':' (a date/time would). Insert the time
+    // the event is read as its date/time, so that the fields after obid are
+    // read from their right places (the GUID was taken from the first data
+    // byte, #3 in node-red-contrib-vscp-tcp).
+    if ((ea.length > 5) && isFullGuidString(ea[5]) && (-1 === ea[4].indexOf(':'))) {
+      ea.splice(4, 0, new Date().toISOString());
+    }
+
     // Get head
     if (ea.length) {
       this.head = readValue(ea[0]);
@@ -956,6 +967,19 @@ var unixTimeNsToISO = function(ns) {
  * @param {number} [timestamp] - Legacy relative timestamp in microseconds
  * @return {bigint} Nanoseconds since the unix epoch
  */
+/**
+ * True for a GUID written out in full: 16 hexadecimal bytes separated by ':'
+ * @param {string} str - Text to check
+ * @return {boolean} true if str is such a GUID
+ */
+var isFullGuidString = function(str) {
+  if ('string' !== typeof str) {
+    return false;
+  }
+  var parts = str.trim().split(':');
+  return (16 === parts.length) && parts.every((p) => /^[0-9A-Fa-f]{1,2}$/.test(p));
+};
+
 var legacyTimeToUnixTimeNs = function(datetime, timestamp) {
 
   var relative = ('undefined' === typeof timestamp) ? 0 : timestamp;

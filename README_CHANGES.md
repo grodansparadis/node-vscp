@@ -7,6 +7,8 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+- `setFromString()` reads events in the format of VSCP daemons before 14 (12.x, for instance), which have no date/time field: `head,class,type,obid,timestamp,GUID,data...`. The GUID was read from the first data byte (node-red-contrib-vscp-tcp #3); with 1.3.x such an event threw an error instead. The time the event is read is used as its date/time
+
 ## v1.3.4 - 2026-12-29
 
 - Docs: link to the documentation at the top of the README
